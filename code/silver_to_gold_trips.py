@@ -158,31 +158,26 @@ print(
     f"Gold: {gold_stats['cnt']:,} lignes ({gold_stats['total_rev']} $)"
 )
 
-# 1. Complétude : partition Silver non vide
 if silver_stats["cnt"] == 0:
     raise ValueError(f"Echec DQ [{year}-{month:02d}] : la partition Silver est vide.")
 
-# 2. Volumetrie : meme nombre de lignes entre Silver et Gold
 if silver_stats["cnt"] != gold_stats["cnt"]:
     raise ValueError(
         f"Echec DQ [{year}-{month:02d}] : ecart de {silver_stats['cnt'] - gold_stats['cnt']} lignes entre Silver et Gold."
     )
 
-# 3. Integrite financiere : somme des revenus identique au centime pres
 if silver_stats["total_rev"] != gold_stats["total_rev"]:
     raise ValueError(
         f"Echec DQ [{year}-{month:02d}] : ecart financier "
         f"(Silver={silver_stats['total_rev']} vs Gold={gold_stats['total_rev']})."
     )
 
-# 4. Integrite des cles de dimension : aucune cle nulle (toutes remplacees par -1 et date_key valide)
 if gold_stats["null_date_key"] > 0 or gold_stats["null_dim_keys"] > 0:
     raise ValueError(
         f"Echec DQ [{year}-{month:02d}] : cles de dimension nulles detectees "
         f"(date_key={gold_stats['null_date_key']}, dim_keys={gold_stats['null_dim_keys']})."
     )
 
-# 5. Validite metier : aucune mesure negative
 if (
     gold_stats["neg_total_amount"] > 0
     or gold_stats["neg_distance"] > 0
@@ -197,7 +192,6 @@ if (
 
 print("Quality check gold OK -> Ecriture dans S3 Gold")
 
-# --- ECRITURE DANS GOLD ---
 fact_trips.write.mode("overwrite").parquet(
     f"{BUCKET}/gold/fact_trips/{partition_path}"
 )
