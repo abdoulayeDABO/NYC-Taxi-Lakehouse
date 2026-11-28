@@ -1,0 +1,91 @@
+{
+  "Comment": "NYC TAXI 2025 TRIPS (ELT) - 12 Months Ingestion",
+  "QueryLanguage": "JSONata",
+  "StartAt": "IngestionLoop",
+  "States": {
+    "IngestionLoop": {
+      "Type": "Map",
+      "Comment": "Iterate over months 1 to 12",
+      "Items": "{% [1..12] %}",
+      "MaxConcurrency": 1,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "IngestMonthTrips",
+        "States": {
+          "IngestMonthTrips": {
+            "Type": "Task",
+            "Comment": "Download 1 month of NYC yellow taxi parquet data to S3 bronze",
+            "Resource": "arn:aws:states:::glue:startJobRun.sync",
+            "Arguments": {
+              "JobName": "ingest_raw_yellow_trips",
+              "Arguments": {
+                "--YEAR": "2025",
+                "--MONTH": "{% $string($states.input) %}"
+              }
+            },
+            "End": true
+          }
+        }
+      },
+      "Next": "TransformLoop"
+    },
+    "TransformLoop": {
+      "Type": "Map",
+      "Comment": "Iterate over months 1 to 12",
+      "Items": "{% [1..12] %}",
+      "MaxConcurrency": 1,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "TransformMonthTrips",
+        "States": {
+          "TransformMonthTrips": {
+            "Type": "Task",
+            "Comment": "Transform and clean 1 month of NYC yellow taxi parquet data from S3 bronze ans load in  S3 silver",
+            "Resource": "arn:aws:states:::glue:startJobRun.sync",
+            "Arguments": {
+              "JobName": "bronze_to_silver_trips",
+              "Arguments": {
+                "--YEAR": "2025",
+                "--MONTH": "{% $string($states.input) %}"
+              }
+            },
+            "End": true
+          }
+        }
+      },
+      "Next": "LoadToGoldLoop"
+    },
+    "LoadToGoldLoop": {
+      "Type": "Map",
+      "Comment": "Iterate over months 1 to 12",
+      "Items": "{% [1..12] %}",
+      "MaxConcurrency": 1,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "LoadMonthTrips",
+        "States": {
+          "LoadMonthTrips": {
+            "Type": "Task",
+            "Comment": "Laod 1 month of NYC yellow taxi parquet data from S3 silver to S3 gold",
+            "Resource": "arn:aws:states:::glue:startJobRun.sync",
+            "Arguments": {
+              "JobName": "silver_to_gold_trips",
+              "Arguments": {
+                "--YEAR": "2025",
+                "--MONTH": "{% $string($states.input) %}"
+              }
+            },
+            "End": true
+          }
+        }
+      },
+      "End": true
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "Comment": "NYC Taxi Trips Monthly ELT Pipeline (Bronze -> Silver -> Gold) triggered by EventBridge Scheduler",
+  "QueryLanguage": "JSONata",
+  "StartAt": "IngestRawTripsToBronze",
+  "States": {
+    "IngestRawTripsToBronze": {
+      "Type": "Task",
+      "Comment": "Extract raw NYC yellow taxi parquet data for a single month into S3 Bronze layer",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "ingest_raw_yellow_trips",
+        "Arguments": {
+          "--YEAR": "{% $exists($states.input.year) ? $string($states.input.year) : $substring($states.context.Execution.StartTime, 0, 4) %}",
+          "--MONTH": "{% $exists($states.input.month) ? $string($states.input.month) : $string($number($substring($states.context.Execution.StartTime, 5, 2))) %}"
+        }
+      },
+      "Next": "CleanseAndLoadTripsToSilver"
+    },
+    "CleanseAndLoadTripsToSilver": {
+      "Type": "Task",
+      "Comment": "Cleanse, validate, and transform monthly taxi trips from S3 Bronze to S3 Silver layer",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "bronze_to_silver_trips",
+        "Arguments": {
+          "--YEAR": "{% $exists($states.input.year) ? $string($states.input.year) : $substring($states.context.Execution.StartTime, 0, 4) %}",
+          "--MONTH": "{% $exists($states.input.month) ? $string($states.input.month) : $string($number($substring($states.context.Execution.StartTime, 5, 2))) %}"
+        }
+      },
+      "Next": "AggregateAndLoadTripsToGold"
+    },
+    "AggregateAndLoadTripsToGold": {
+      "Type": "Task",
+      "Comment": "Validate quality and load monthly taxi fact table from S3 Silver to S3 Gold layer",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "silver_to_gold_trips",
+        "Arguments": {
+          "--YEAR": "{% $exists($states.input.year) ? $string($states.input.year) : $substring($states.context.Execution.StartTime, 0, 4) %}",
+          "--MONTH": "{% $exists($states.input.month) ? $string($states.input.month) : $string($number($substring($states.context.Execution.StartTime, 5, 2))) %}"
+        }
+      },
+      "End": true
+    }
+  }
+}
