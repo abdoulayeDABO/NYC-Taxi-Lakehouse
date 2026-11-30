@@ -1,5 +1,7 @@
 # Transforme un mois de trips (bronze -> silver) : lecture directe du parquet brut, cast des types, nettoyage,
 # colonnes calculees, renommage des cles vers les dimensions, ecriture en Parquet dans silver/trips/year=YYYY/month=MM/.
+# Les trajets sans nombre de passagers (NULL) sont conserves : passenger_count_clean vaut NULL hors 1-6
+# et passenger_count_quality indique missing / zero / out_of_range / valid.
 # Parametres du job : --YEAR (ex: 2025) et --MONTH (1 a 12).
 
 import sys
@@ -31,7 +33,7 @@ job = Job(glueContext)
 job.init(args["JOB_NAME"], args)
 
 trips = spark.read.parquet(
-    f"{BUCKET}/bronze/yellow_tripdata/year={year}/month={month:02d}/"
+    f"{BUCKET}/bronze/yellow_trip/year={year}/month={month:02d}/"
 )
 
 trips = (
@@ -58,7 +60,6 @@ silver = (
     .dropna(subset=["tpep_pickup_datetime", "tpep_dropoff_datetime"])
     .filter(F.col("trip_distance").between(0.01, 199.99))
     .filter(F.col("fare_amount").between(0.01, 999.99))
-    .filter(F.col("passenger_count") > 0)
     .filter(F.col("tpep_dropoff_datetime") > F.col("tpep_pickup_datetime"))
     .filter(F.col("tpep_pickup_datetime") >= F.lit(month_start.isoformat()))
     .filter(F.col("tpep_pickup_datetime") < F.lit(month_end.isoformat()))
@@ -66,6 +67,17 @@ silver = (
 
 silver = (
     silver
+    .withColumn(
+        "passenger_count_clean",
+        F.when(F.col("passenger_count").between(1, 6), F.col("passenger_count")).cast("int"),
+    )
+    .withColumn(
+        "passenger_count_quality",
+        F.when(F.col("passenger_count").isNull(), F.lit("missing"))
+        .when(F.col("passenger_count") == 0, F.lit("zero"))
+        .when(F.col("passenger_count") > 6, F.lit("out_of_range"))
+        .otherwise(F.lit("valid")),
+    )
     .withColumn(
         "trip_duration_min",
         (F.unix_timestamp("tpep_dropoff_datetime") - F.unix_timestamp("tpep_pickup_datetime")) / 60,

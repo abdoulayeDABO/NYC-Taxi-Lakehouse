@@ -46,7 +46,7 @@ Base du catalogue : `nyc_yellow_taxi`.
 
 ## Résultats
 
-Le pipeline a chargé et validé **35 074 977 trajets** sur l'année 2025 (12 mois), avec le même nombre de lignes dans les couches Silver et Gold.
+Le pipeline a ingéré **48 722 602 trajets** bruts (couche Bronze) et validé 44 169 909 trajets sur les 12 mois de l'année 2025, avec 0 écart entre les couches Silver et Gold (taux de rétention après nettoyage : 90,66 %)
 
 
 ## Architecture
@@ -98,10 +98,6 @@ Toutes les captures sont dans le dossier [`screenshots/`](./screenshots).
 ### Jobs Glue
 
 ![Jobs Glue](./screenshots/glue_jobs.png)
-
-### Pipeline batch
-
-![Pipeline batch](./screenshots/batch_pipeline.png)
 
 ### Pipeline mensuel
 
